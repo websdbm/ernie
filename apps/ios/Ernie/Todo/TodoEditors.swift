@@ -1,5 +1,54 @@
 import SwiftUI
 
+/// Shared by Todo and shopping: the same title editor, with errors kept visible on failure.
+struct ListRenameSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+    @State private var name: String
+    @State private var saving = false
+    @State private var error: String?
+    let original: String
+    let limit: Int
+    let save: @MainActor (String) async -> Bool
+    var failure: @MainActor () -> String? = { nil }
+    init(name: String, limit: Int = 100, save: @escaping @MainActor (String) async -> Bool,
+         failure: @escaping @MainActor () -> String? = { nil }) {
+        original = name; self.limit = limit; self.save = save; self.failure = failure
+        _name = State(initialValue: name)
+    }
+    private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var valid: Bool { !clean.isEmpty && clean.count <= limit && clean != original && !saving }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Nome della lista", text: $name).focused($focused)
+                        .submitLabel(.done).onSubmit { Task { await submit() } }
+                        .accessibilityIdentifier("list.rename.name")
+                } footer: { Text("\(clean.count)/\(limit)").monospacedDigit() }
+                if let error { Text(error).foregroundStyle(.red).accessibilityAddTraits(.updatesFrequently) }
+            }
+            .disabled(saving)
+            .navigationTitle("Rinomina lista").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Salva") { Task { await submit() } }.disabled(!valid).accessibilityIdentifier("list.rename.save")
+                }
+            }
+            .interactiveDismissDisabled(saving)
+            .task { focused = true }
+        }
+    }
+    private func submit() async {
+        guard valid else { return }
+        saving = true; error = nil
+        if await save(clean) { dismiss() }
+        else { error = failure() ?? "Nome non salvato. Riprova." }
+        saving = false
+    }
+}
+
 enum TodoEditing {
     static func replacing(_ edited: TodoItem, in list: TodoList) -> TodoList {
         var result = list

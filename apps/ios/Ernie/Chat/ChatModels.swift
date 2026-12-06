@@ -299,6 +299,8 @@ enum ToolLabels {
         "shopping_list_create": "Creazione della lista della spesa",
         "shopping_list_archive": "Archiviazione della lista della spesa",
         "shopping_list_rename": "Rinomina della lista della spesa",
+        "todo_add": "Aggiunta delle attività",
+        "todo_rename": "Rinomina della lista",
         "shopping_list_delete": "Eliminazione della lista della spesa",
         "reminder_create": "Creazione del promemoria",
         "reminder_update": "Aggiornamento del promemoria",

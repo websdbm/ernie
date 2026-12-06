@@ -9,6 +9,10 @@ import {
 } from './shopping.js';
 
 describe('parseShoppingCommand', () => {
+  it('leaves personal task-list creation and additions to Todo', () => {
+    expect(parseShoppingCommand('Fai una nuova lista con le cose da fare')).toBeNull();
+    expect(parseShoppingCommand('Aggiungi alla lista Todo fare muffin')).toBeNull();
+  });
   it('riconosce aggiunte con quantità e congiunzioni', () => {
     expect(parseShoppingCommand('aggiungi il latte alla lista della spesa')).toEqual({
       op: 'add',

@@ -1,5 +1,24 @@
 [
   {
+    "build": 127,
+    "date": "2026-12-06",
+    "title": "Liste più immediate",
+    "items": [
+      {
+        "icon": "list.bullet",
+        "title": "La lista resta il riferimento",
+        "detail": "Le liste di cose da fare sono Todo. Dopo una creazione, le aggiunte generiche riprendono la lista appena mostrata nella stessa conversazione. Le scelte conservano richiesta e funzione, anche dopo una riconnessione.",
+        "test": "Crea una lista di cose da fare, poi chiedi di aggiungere tre attività insieme. Non deve riproporre la scelta della funzione."
+      },
+      {
+        "icon": "pencil",
+        "title": "Rinomina dalla scheda o dalla chat",
+        "detail": "Todo e spesa possono cambiare nome senza perdere le voci. Apri la lista e usa i puntini → Rinomina lista; per Todo è disponibile anche tenendo premuta una riga della raccolta.",
+        "test": "Rinomina una lista dall’interfaccia, poi chiedi a Ernie «rinomina questa lista in…». Controlla che le voci restino identiche."
+      }
+    ]
+  },
+  {
     "build": 126,
     "date": "2026-12-06",
     "title": "Più spazio alla conversazione",

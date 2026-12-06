@@ -479,6 +479,13 @@ struct ApiClient: Sendable {
         return out.block
     }
 
+    func shoppingRename(listId: String, name: String) async throws -> ContentBlock {
+        struct Body: Encodable { let name: String }
+        struct Out: Decodable { let block: ContentBlock }
+        let out: Out = try await request("PATCH", "/v1/shopping/lists/\(listId)", body: Body(name: name))
+        return out.block
+    }
+
     func shoppingDelete(listId: String) async throws {
         try await requestNoContent("DELETE", "/v1/shopping/lists/\(listId)")
     }

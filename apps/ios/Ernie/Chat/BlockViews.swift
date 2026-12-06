@@ -1575,6 +1575,7 @@ struct ShoppingListCard: View {
     @Environment(AppModel.self) private var model
     @State private var newItem = ""
     @State private var confirmDelete = false
+    @State private var renaming = false
     @FocusState private var adding: Bool
 
     private var list: ShoppingListBlock { model.shopping.current(block) }
@@ -1615,11 +1616,15 @@ struct ShoppingListCard: View {
             Button("Elimina", role: .destructive) { Task { await model.shopping.delete(listId: list.listId) } }
             Button("Annulla", role: .cancel) {}
         }
+        .sheet(isPresented: $renaming) {
+            ListRenameSheet(name: list.name, limit: 60, save: { await model.shopping.rename(listId: list.listId, name: $0) }, failure: { model.shopping.lastError })
+        }
     }
 
     /// Menu a destra dell'intestazione: prese, archivia/ripristina, elimina.
     private var actionsMenu: some View {
         Menu {
+            Button("Rinomina lista", systemImage: "pencil") { renaming = true }
             if !bought.isEmpty {
                 Button("Togli le voci prese", systemImage: "checkmark.circle") { Task { await model.shopping.clearBought(listId: list.listId) } }
             }

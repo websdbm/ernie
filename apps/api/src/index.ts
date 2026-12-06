@@ -856,6 +856,8 @@ async function main(): Promise<void> {
         'todo_lists',
         'todo_get',
         'todo_save',
+        'todo_add',
+        'todo_rename',
         'conversation_style_set',
       ],
     },

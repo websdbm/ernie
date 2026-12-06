@@ -250,6 +250,23 @@ struct TodoTests {
 }
 
 @MainActor struct TodoStoreTests {
+    @Test func rinominaConservaAttivitaOrariERevisioneEAggiornaIlCatalogo() async {
+        let store = TodoStore(), requests = TodoRequests()
+        let before = TodoFixtures.list
+        store.configure(transport: requests.transport); store.apply(before)
+        let pending = Task { await store.rename(before.id, name: "  Casa nuova  ") }
+        await waitFor { requests.writes.count == 1 }
+        let write = requests.writes[0]
+        #expect(write.name == "Casa nuova" && write.id == before.id && write.revision == before.revision)
+        #expect(write.items == before.items && write.mode == before.mode && write.day == before.day)
+        var saved = write; saved.revision += 1
+        requests.pendingWrites[0].resume(returning: saved)
+        #expect(await pending.value)
+        #expect(store.orderedLists.first?.name == "Casa nuova")
+        #expect(store.lists[before.id]?.items == before.items)
+        #expect(await store.rename(before.id, name: "  ") == false)
+        #expect(requests.writes.count == 1)
+    }
     private func waitFor(_ condition: () -> Bool) async {
         for _ in 0..<1000 { if condition() { return }; await Task.yield() }
         #expect(condition())

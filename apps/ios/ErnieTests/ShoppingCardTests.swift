@@ -3,6 +3,29 @@ import Testing
 @testable import Ernie
 
 @MainActor struct ShoppingCardTests {
+    @Test func rinominaDaInterfacciaUsaPatchESincronizzaSchedaEAccessiRapidi() async throws {
+        let store = ShoppingStore()
+        let original = list(count: 2)
+        guard case .shoppingList(var renamed) = original else { return }
+        renamed.name = "Acquisti casa"
+        struct Reply: Encodable { let block: ContentBlock }
+        let reply = try JSONEncoder().encode(Reply(block: .shoppingList(renamed)))
+        let api = ApiClient(credentials: .init(serverURL: URL(string: "https://example.invalid")!, apiKey: "synthetic"), transport: { request in
+            #expect(request.httpMethod == "PATCH")
+            #expect(request.url?.path == "/v1/shopping/lists/list")
+            let body = try #require(request.httpBody)
+            let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: String])
+            #expect(json == ["name": "Acquisti casa"])
+            return (reply, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        })
+        store.configure(api: api); store.apply(original)
+        #expect(await store.rename(listId: "list", name: " Acquisti casa "))
+        #expect(store.lists["list"]?.name == "Acquisti casa")
+        #expect(store.summaries.first?.name == "Acquisti casa")
+        #expect(store.lists["list"]?.items == renamed.items)
+        #expect(await store.rename(listId: "list", name: " ") == false)
+        store.configure(api: nil)
+    }
     private let credentials = Credentials(serverURL: URL(string: "https://example.test")!, apiKey: "test")
 
     private func withConversation(_ body: (ConversationStore, TranscriptStore) throws -> Void) throws {

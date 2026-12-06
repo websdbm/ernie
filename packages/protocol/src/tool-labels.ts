@@ -55,6 +55,8 @@ export const TOOL_LABELS: Readonly<Record<string, string>> = {
   todo_lists: 'Ricerca delle liste attività',
   todo_get: 'Lettura delle attività',
   todo_save: 'Organizzazione delle attività',
+  todo_add: 'Aggiunta delle attività',
+  todo_rename: 'Rinomina della lista',
   shopping_list_get: 'Lettura della lista della spesa',
   shopping_list_add: 'Aggiunta alla lista della spesa',
   shopping_list_remove: 'Rimozione dalla lista della spesa',

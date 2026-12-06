@@ -8,6 +8,7 @@ import {
   decodeEvent,
   SequenceSource,
   shouldPersist,
+  TodoList,
 } from '@ernie/protocol';
 import {
   createRecipesSkill,
@@ -238,6 +239,116 @@ const client = (sessionId: string) => {
 const tick = () => new Promise((r) => setTimeout(r, 10));
 const field = <T>(e: AgentEvent | undefined, key: string): T | undefined =>
   (e?.payload as Record<string, T> | undefined)?.[key];
+
+describe('ClientConnection: continuità liste', () => {
+  it('crea Todo e riprende la lista dopo riconnessione senza chiedere nuovamente funzione o destinatario', async () => {
+    const registry = new SkillRegistry().register(createTodoSkill());
+    const stored = fakeStore();
+    const session = client(randomUUID());
+    const list = TodoList.parse({
+      id: randomUUID(),
+      name: 'Cose da fare',
+      mode: 'simple',
+      day: null,
+      timezone: 'Europe/Rome',
+      items: [],
+      revision: 1,
+      updatedAt: new Date().toISOString(),
+    });
+    const clarify = vi.fn(async () => null);
+    const runTurn = vi.fn(async (input: TurnInput) => {
+      await input.emit('assistant.started', { route: 'llm' });
+      await input.emit('assistant.block', {
+        blockId: randomUUID(),
+        block: { kind: 'todo_list', list },
+      });
+      await input.emit('assistant.text.completed', { text: 'Lista pronta.' });
+      await input.emit('assistant.completed', { finishReason: 'stop' });
+    });
+    const d = deps(
+      {
+        skills: { registryFor: async () => registry },
+        runTurn,
+        clarify: {
+          run: clarify,
+          known: async () => ({ people: [], places: [] }),
+          thresholds: { ambiguity: 0.8, correction: 0.8 },
+        },
+      },
+      stored,
+    );
+    const first = new ClientConnection(fakeSocket().socket, auth, d);
+    await first.handleRaw(session.start());
+    await first.handleRaw(session.message('Fai una nuova lista con le cose da fare'));
+    await tick();
+    expect(runTurn.mock.calls[0]?.[0].memoryContext).toContain('non la spesa');
+    await first.close();
+    const reconnected = new ClientConnection(fakeSocket().socket, auth, d);
+    await reconnected.handleRaw(session.start());
+    await reconnected.handleRaw(
+      session.message('Aggiungi alla lista accendere albero, fare muffin, ordinare cucina'),
+    );
+    await tick();
+    expect(runTurn).toHaveBeenCalledTimes(2);
+    expect(clarify).not.toHaveBeenCalled();
+    expect(runTurn.mock.calls[1]?.[0].memoryContext).toContain(list.id);
+    expect(runTurn.mock.calls[1]?.[0].memoryContext).toContain('todo_add');
+    await reconnected.close();
+  });
+  it('una scelta chiusa conserva richiesta e skill senza una seconda elezione', async () => {
+    const registry = new SkillRegistry().register(createTodoSkill());
+    const stored = fakeStore(),
+      session = client(randomUUID()),
+      clarify = vi.fn(async () => null);
+    const original = 'Aggiungi accendere albero e fare muffin alla lista';
+    const label = 'Nella lista Casa';
+    const runTurn = vi.fn(async (input: TurnInput) => {
+      if (runTurn.mock.calls.length === 1) {
+        await input.emit('assistant.block', {
+          blockId: randomUUID(),
+          block: {
+            kind: 'choices',
+            question: 'In quale lista?',
+            options: [
+              { id: 'home', label },
+              { id: 'work', label: 'Nella lista Lavoro' },
+            ],
+          },
+        });
+        await input.emit('assistant.text.completed', { text: 'Aspetto la tua scelta.' });
+      }
+      await input.emit('assistant.completed', { finishReason: 'stop' });
+    });
+    const d = deps(
+      {
+        skills: { registryFor: async () => registry },
+        runTurn,
+        clarify: {
+          run: clarify,
+          known: async () => ({ people: [], places: [] }),
+          thresholds: { ambiguity: 0.8, correction: 0.8 },
+        },
+      },
+      stored,
+      fakeRouter({ skillId: 'todo' }),
+    );
+    let c = new ClientConnection(fakeSocket().socket, auth, d);
+    await c.handleRaw(session.start());
+    await c.handleRaw(session.message(original));
+    await tick();
+    clarify.mockClear();
+    await c.close();
+    c = new ClientConnection(fakeSocket().socket, auth, d);
+    await c.handleRaw(session.start());
+    await c.handleRaw(session.message(label));
+    await tick();
+    expect(runTurn).toHaveBeenCalledTimes(2);
+    expect(clarify).not.toHaveBeenCalled();
+    expect(runTurn.mock.calls[1]?.[0].memoryContext).toContain(original);
+    expect(runTurn.mock.calls[1]?.[0].memoryContext).toContain(label);
+    await c.close();
+  });
+});
 
 describe('ClientConnection: apprendimento in Abitudini', () => {
   it('scorda una sosta in sospeso senza LLM, promemoria o scelta della funzione', async () => {

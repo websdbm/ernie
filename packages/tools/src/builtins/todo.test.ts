@@ -229,6 +229,55 @@ describe('Todo canonical hierarchy and schedule', () => {
 });
 
 describe('Todo tools authorization and presentation', () => {
+  it('appends all requested tasks once and renames without changing existing tasks, slots or identity', async () => {
+    const saved = TodoList.parse({
+      ...list([item('Già completata', { status: 'done' })]),
+      revision: 3,
+      updatedAt: new Date().toISOString(),
+    });
+    let current = saved;
+    const save = vi.fn(async (_user: string, value: TodoSaveInput) => {
+      current = TodoList.parse({
+        ...validateTodoSnapshot(value),
+        revision: current.revision + 1,
+        updatedAt: new Date().toISOString(),
+      });
+      return current;
+    });
+    const get = vi.fn(async (user: string) => (user === 'A' ? current : null));
+    const tools = createTodoTools(
+      { list: async () => [], get, save, history: async () => [] },
+      { canUse: async () => true },
+    );
+    const append = tools.find((t) => t.id === 'todo_add');
+    const rename = tools.find((t) => t.id === 'todo_rename');
+    if (!append || !rename) throw new Error('Missing Todo actions');
+    const additions = ['Accendere albero', 'Fare muffin', 'Ordinare cucina'].map((title) =>
+      item(title),
+    );
+    const out = await append.execute(
+      { id: saved.id, revision: 3, items: additions.map(({ position: _, ...i }) => i) },
+      { userId: 'A' } as never,
+    );
+    expect(out).toMatchObject({ list: { id: saved.id, revision: 4 } });
+    expect(current.items).toHaveLength(4);
+    expect(current.items[0]).toEqual(saved.items[0]);
+    expect(current.items.slice(1).map((i) => i.position)).toEqual([1, 2, 3]);
+    expect(save).toHaveBeenCalledTimes(1);
+    const itemsBeforeRename = structuredClone(current.items);
+    await rename.execute({ id: saved.id, revision: 4, name: 'Sera' }, { userId: 'A' } as never);
+    expect(current.name).toBe('Sera');
+    expect(current.items).toEqual(itemsBeforeRename);
+    expect(
+      await append.execute({ id: saved.id, revision: 3, items: additions }, {
+        userId: 'A',
+      } as never),
+    ).toMatchObject({ error: 'revision_conflict' });
+    expect(
+      await rename.execute({ id: saved.id, revision: 5, name: 'Altro' }, { userId: 'B' } as never),
+    ).toMatchObject({ error: 'not_found' });
+    expect(save).toHaveBeenCalledTimes(2);
+  });
   const repo = {
     list: vi.fn(async () => []),
     get: vi.fn(async () => null),

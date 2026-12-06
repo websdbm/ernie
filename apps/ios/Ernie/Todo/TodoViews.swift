@@ -6,6 +6,7 @@ struct TodoLibraryView: View {
     @State private var path: [String]
     @State private var creating = false
     @State private var showArchived = false
+    @State private var renaming: TodoList?
     init(listId: String? = nil) { _path = State(initialValue: listId.map { [$0] } ?? []) }
     var body: some View {
         NavigationStack(path: $path) {
@@ -21,6 +22,7 @@ struct TodoLibraryView: View {
                     ForEach(lists.filter { !TodoTime.isArchived($0) }) { list in
                         Button { path.append(list.id) } label: { TodoLibraryRow(list: list) }
                             .buttonStyle(.plain)
+                            .contextMenu { Button("Rinomina", systemImage: "pencil") { renaming = list } }
                     }
                     Button("Nuova lista", systemImage: "plus") { creating = true }.buttonStyle(ErnieButtonStyle(emphasis: .primary))
                     // Giornate passate (27 ott 2026): archiviate in fondo, chiuse finché non si aprono.
@@ -30,6 +32,7 @@ struct TodoLibraryView: View {
                                 ForEach(archived.sorted { ($0.day ?? "") > ($1.day ?? "") }) { list in
                                     Button { path.append(list.id) } label: { TodoLibraryRow(list: list) }
                                         .buttonStyle(.plain)
+                                        .contextMenu { Button("Rinomina", systemImage: "pencil") { renaming = list } }
                                 }
                             }.padding(.top, 8)
                         } label: {
@@ -55,6 +58,9 @@ struct TodoLibraryView: View {
                 TodoListCreator { list in
                     if await model.todoStore.save(list, create: true) { creating = false; path.append(list.id) }
                 }.environment(model)
+            }
+            .sheet(item: $renaming) { list in
+                ListRenameSheet(name: list.name, save: { await model.todoStore.rename(list.id, name: $0) }, failure: { model.todoStore.lastError })
             }
             .task { await model.todoStore.load() }
             .refreshable { await model.todoStore.load() }
@@ -149,6 +155,7 @@ struct TodoDetailView: View {
     @State private var editing: TodoItem?
     @State private var converting = false
     @State private var reviewingDraft = false
+    @State private var renaming = false
     var body: some View {
         ScrollView {
             if let list = model.todoStore.lists[listId] {
@@ -224,6 +231,16 @@ struct TodoDetailView: View {
         }
         .background(Theme.ground)
         .navigationTitle(model.todoStore.lists[listId]?.name ?? "Todo")
+        .toolbar { ToolbarItem(placement: .topBarTrailing) {
+            Menu { Button("Rinomina lista", systemImage: "pencil") { renaming = true } }
+                label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("Azioni sulla lista")
+        } }
+        .sheet(isPresented: $renaming) {
+            if let list = model.todoStore.lists[listId] {
+                ListRenameSheet(name: list.name, save: { await model.todoStore.rename(listId, name: $0) }, failure: { model.todoStore.lastError })
+            }
+        }
         .task(id: listId) { await model.todoStore.refresh(listId) }
         .refreshable { await model.todoStore.refresh(listId) }
     }

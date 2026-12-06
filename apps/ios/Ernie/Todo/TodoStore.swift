@@ -43,6 +43,15 @@ final class TodoStore {
     }
     func current(_ fallback: TodoList) -> TodoList { lists[fallback.id] ?? fallback }
     func clearError() { lastError = nil }
+    func rename(_ id: String, name: String) async -> Bool {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, clean.count <= 100 else { lastError = "Scegli un nome da 1 a 100 caratteri."; return false }
+        return await enqueue(id: id, create: false) { [weak self] in
+            guard var list = self?.lists[id] else { return nil }
+            list.name = clean
+            return list
+        }
+    }
     func load() async {
         guard let transport else { return }
         let token = generation, request = UUID()

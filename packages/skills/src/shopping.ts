@@ -101,6 +101,12 @@ export function parseShoppingCommand(input: string): ShoppingPlan | null {
     .replace(/[.!?]+$/gu, '')
     .trim();
   const lower0 = original.toLowerCase();
+  // A personal task list is not a shopping list with a name extracted from the whole request.
+  if (
+    /\b(?:todo|cose da fare)\b|\battivit[àa](?!\p{L})/iu.test(original) &&
+    !/\blista\s+(?:(?:della|di)\s+)?(?:spesa|acquisti)\b/iu.test(original)
+  )
+    return null;
   if (!/lista|liste|spesa|comprare|prendere|preso|comprato/u.test(lower0)) return null;
 
   // --- operazioni sulle liste (prima delle voci: «cancella la lista X» ≠ «cancella il latte dalla lista») ---

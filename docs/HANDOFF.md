@@ -5,6 +5,30 @@ passaggio di consegne fra loro e va aggiornato **a fine di ogni sessione di lavo
 modifiche: cosa è cambiato, cosa è pubblicato e dove, cosa resta aperto. Le regole di rilascio sono in
 [AGENTS.md](../AGENTS.md), le note di ogni build in [releases](releases/).
 
+### Build 127 — continuità delle liste e rinomina, in preparazione
+
+6 dicembre 2026. Log del caso riletti in sola lettura: una richiesta di lista di attività era stata
+interpretata dalla skill deterministica come creazione di una lista spesa; due resolve_target,
+una scelta su destinatario e una seconda scelta sulla funzione prima dell’aggiunta. Dati personali
+non modificati. Corretto il parser: una nuova lista di cose da fare va a Todo, non a Spesa.
+
+Riferimento alla scheda appena mostrata nella stessa sessione (30 minuti, poche interazioni), anche
+in replay dopo riconnessione; più candidati o nome/tipo diverso restano da risolvere. Un ID recente
+si legge direttamente, senza un’altra elezione di funzione. Il follow-up conserva richiesta e skill
+attiva, senza perdere le voci originali. Nuovi tool todo_add e todo_rename: payload limitato, revision
+corrente, ID stabili, conservazione delle altre voci/orari. Nessun bypass di policy o attivazione skill.
+
+Rinomina UI condivisa: menu della scheda Spesa, puntini nel dettaglio Todo e pressione prolungata
+nella raccolta Todo. Catalogo/accessi rapidi aggiornati. Salvataggi seriali e conflitti preservati.
+180 test backend (6 PostgreSQL/RLS reale locale), 31 iOS; TypeScript e Biome senza rilievi. Test
+riproducono le tre aggiunte insieme, scelta/ripresa dopo riconnessione, rinomina e dati invariati.
+La latenza LLM reale non è stata misurata: è ridotto il numero di passaggi, non promessa una durata.
+
+Versione/changelog 127 dei quattro bundle aggiornati. Include tutti i fix della 126 e 125 non ancora
+pubblicati. Nessuna migrazione; servono API e iOS, worker invariato. Pubblicazione API/TestFlight
+**non autorizzata né eseguita** in questa sessione. Distribuire solo la 127 dopo approvazione, non
+anche la 126. [Dettagli](releases/build-127.md). Modifiche estranee conservate.
+
 ### Build 126 — chat libera e luoghi da dimenticare, firmata e pronta da pubblicare
 
 6 dicembre 2026. Corretti gli ingombri della chat: attività già avviate, domanda di Abitudini

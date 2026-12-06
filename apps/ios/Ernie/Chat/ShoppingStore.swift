@@ -136,6 +136,12 @@ final class ShoppingStore {
         await perform(listId) { api in try await api.shoppingSetStatus(listId: listId, archived: archived) }
     }
 
+    func rename(listId: String, name: String) async -> Bool {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, clean.count <= 60 else { lastError = "Scegli un nome da 1 a 60 caratteri."; return false }
+        return await perform(listId) { api in try await api.shoppingRename(listId: listId, name: clean) }
+    }
+
     func delete(listId: String) async {
         guard let api, !busy.contains(listId) else { return }
         let token = generation
@@ -157,24 +163,26 @@ final class ShoppingStore {
         }
     }
 
-    private func perform(_ listId: String, feedback: ErnieSound = .approve, _ action: (ApiClient) async throws -> ContentBlock) async {
-        guard let api, !busy.contains(listId) else { return }
+    @discardableResult private func perform(_ listId: String, feedback: ErnieSound = .approve, _ action: (ApiClient) async throws -> ContentBlock) async -> Bool {
+        guard let api, !busy.contains(listId) else { return false }
         let token = generation
         revisions[listId, default: 0] += 1
         busy.insert(listId)
         defer { if generation == token { busy.remove(listId) } }
         do {
             let block = try await action(api)
-            guard generation == token, !Task.isCancelled else { return }
+            guard generation == token, !Task.isCancelled else { return false }
             apply(block)
             lastError = nil
             onFeedback?(feedback)
+            return true
         } catch {
-            guard generation == token, !Task.isCancelled else { return }
+            guard generation == token, !Task.isCancelled else { return false }
             lastError = AppModel.describe(error)
             onFeedback?(.error)
             busy.remove(listId)
             await refresh(listId)
+            return false
         }
     }
 }

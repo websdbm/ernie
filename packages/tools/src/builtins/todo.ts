@@ -1,5 +1,5 @@
 import { type Pool, withUser } from '@ernie/db';
-import { type TodoItem, TodoList } from '@ernie/protocol';
+import { TodoItem, TodoList } from '@ernie/protocol';
 import { z } from 'zod';
 import { defineTool, type ToolSpec } from '../types.js';
 
@@ -499,6 +499,77 @@ export function createTodoTools(repo: TodoRepository, options: TodoToolsOptions 
   };
   const risk = { readsPrivate: true, ingestsUntrusted: false, externalEffect: false, write: false };
   return [
+    defineTool({
+      id: 'todo_add',
+      version: '1',
+      category: 'todo',
+      requiredScopes: ['chat'],
+      description:
+        'Aggiunge tutte le attività richieste a una lista Todo già identificata, senza riscrivere gli elementi esistenti. Usa ID nuovi stabili per i nuovi elementi e la revision appena letta. Appende in fondo, preserva gerarchia e orari esistenti. Non inventare slot o avvisi. Un solo richiamo per più attività.',
+      risk: { ...risk, write: true },
+      inputSchema: z
+        .object({
+          id: z.uuid(),
+          revision: z.number().int().min(1),
+          items: z
+            .array(TodoItem.omit({ position: true }))
+            .min(1)
+            .max(100),
+        })
+        .strict(),
+      outputSchema: z.union([z.object({ list: TodoList }), TodoFailure]),
+      execute: async (input, ctx) =>
+        call(ctx.userId, async () => {
+          const current = await repo.get(ctx.userId, input.id);
+          if (!current) throw new TodoValidationError('not_found', 'Lista non trovata.', [], 404);
+          if (input.revision !== current.revision) throw new TodoVersionConflictError();
+          if (
+            input.items.some((i) =>
+              current.items.some((existing) => existing.id.toLowerCase() === i.id.toLowerCase()),
+            )
+          )
+            throw new TodoValidationError(
+              'item_exists',
+              'Un elemento è già presente: rileggi la lista e non aggiungerlo di nuovo.',
+            );
+          const nextPosition = Math.max(-1, ...current.items.map((i) => i.position)) + 1;
+          const updated = {
+            ...current,
+            items: [
+              ...current.items,
+              ...input.items.map((item, n) => ({ ...item, position: nextPosition + n })),
+            ],
+          };
+          const { updatedAt: _, ...snapshot } = updated;
+          checkModelOffsets({ ...snapshot, items: snapshot.items.slice(current.items.length) });
+          return { list: await repo.save(ctx.userId, snapshot) };
+        }),
+      present: (_input, output) =>
+        'list' in output ? { kind: 'todo_list', list: output.list } : null,
+    }),
+    defineTool({
+      id: 'todo_rename',
+      version: '1',
+      category: 'todo',
+      requiredScopes: ['chat'],
+      description:
+        'Rinomina solo il titolo di una lista Todo già identificata. Mantiene ID, attività, gerarchia, stati, orari e avvisi. Usa revision corrente; non creare una nuova lista.',
+      risk: { ...risk, write: true },
+      inputSchema: z
+        .object({ id: z.uuid(), revision: z.number().int().min(1), name: TodoList.shape.name })
+        .strict(),
+      outputSchema: z.union([z.object({ list: TodoList }), TodoFailure]),
+      execute: async (input, ctx) =>
+        call(ctx.userId, async () => {
+          const current = await repo.get(ctx.userId, input.id);
+          if (!current) throw new TodoValidationError('not_found', 'Lista non trovata.', [], 404);
+          if (input.revision !== current.revision) throw new TodoVersionConflictError();
+          const { updatedAt: _, ...snapshot } = current;
+          return { list: await repo.save(ctx.userId, { ...snapshot, name: input.name }) };
+        }),
+      present: (_input, output) =>
+        'list' in output ? { kind: 'todo_list', list: output.list } : null,
+    }),
     defineTool({
       id: 'todo_lists',
       version: '1.0.0',

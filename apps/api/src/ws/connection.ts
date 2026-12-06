@@ -83,6 +83,12 @@ import {
   referencesHabitDraft,
 } from '../habits/chat.js';
 import { HabitsError, type HabitsService } from '../habits/service.js';
+import {
+  listReferenceNote,
+  mayReferenceList,
+  recentListReference,
+  requestsTaskList,
+} from '../list-continuity.js';
 import { type PerformanceObservation, ServerTurnTrace } from '../performance.js';
 import {
   isExplicitReminderStart,
@@ -729,6 +735,27 @@ export class ClientConnection {
         skills?.get(selectedChoice.skillId))
         ? selectedChoice
         : undefined;
+    const taskListCreation =
+      !attachments.length && requestsTaskList(text) && !!skills?.guided('todo');
+    const recentList =
+      !attachments.length && !taskListCreation && mayReferenceList(text)
+        ? recentListReference(
+            text,
+            sessionId,
+            await this.deps.store.replay(sessionId, -1).catch(() => []),
+          )
+        : undefined;
+    const listSkill =
+      recentList?.kind === 'todo' ? 'todo' : recentList ? 'shopping_list' : undefined;
+    const listContinuation =
+      recentList && listSkill && skills?.get(listSkill)
+        ? { skillId: listSkill, note: listReferenceNote(recentList) }
+        : taskListCreation
+          ? {
+              skillId: 'todo',
+              note: 'L’utente chiede una lista di attività personali, non la spesa. Crea una lista Todo semplice anche vuota se non ha ancora elencato le voci. Non chiedere quale funzione usare e non inventare orari.',
+            }
+          : undefined;
     const attachmentNotes: string[] = [];
     for (const a of attachments) {
       const d = await this.deps.documents?.describe(this.auth.userId, a.id);
@@ -850,9 +877,10 @@ export class ClientConnection {
         if (plan) followUpMatch = { skill, plan };
       }
     }
-    let match = choice
-      ? null
-      : (followUpMatch ?? (attachments.length === 0 ? (skills?.match(text) ?? null) : null));
+    let match =
+      choice || listContinuation
+        ? null
+        : (followUpMatch ?? (attachments.length === 0 ? (skills?.match(text) ?? null) : null));
     // Il comando rapido ha capito tutta la frase? Se no, la richiesta passa al modello (le risposte a una domanda
     // della skill, «alle 9», sono brevi: non si controllano).
     let skillNote: string | undefined;
@@ -996,6 +1024,7 @@ export class ClientConnection {
     // Jev vede i metadati, non il testo OCR: per gli allegati il dubbio si risolve dopo la lettura.
     const clarification =
       choice ??
+      listContinuation ??
       (!attachments.length && skills?.get('ricordami') && isExplicitReminderStart(text)
         ? {
             skillId: 'ricordami',
@@ -1393,8 +1422,15 @@ export class ClientConnection {
           if (question && question.length <= 200) {
             await this.deps.store.saveResolverChoice(this.auth.userId, sessionId, {
               kind: 'followup',
+              ...(effectiveSkillId && skills?.get(effectiveSkillId)
+                ? { skillId: effectiveSkillId }
+                : {}),
               question,
-              message: lastReply.slice(-8000) || question,
+              message:
+                `Richiesta: ${modelText}\n${clarifyNote ?? ''}\nRisposta e domanda: ${lastReply || question}`.slice(
+                  0,
+                  8000,
+                ),
               options:
                 lastChoices?.question === question
                   ? lastChoices.options.map((o) => ({

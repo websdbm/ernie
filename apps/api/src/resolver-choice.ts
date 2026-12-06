@@ -9,6 +9,7 @@ export const ResolverChoice = z
     options: z.array(z.object({ label: z.string().max(80), value: z.string().max(100) })).max(4),
     createdAt: z.number(),
     habitTimezone: z.string().max(80).optional(),
+    skillId: z.string().max(100).optional(),
   })
   .refine((v) => v.kind === 'followup' || v.options.length >= 2);
 export type ResolverChoice = z.infer<typeof ResolverChoice>;
@@ -38,6 +39,7 @@ export function resolveChoice(
     return {
       message: text,
       followup: true,
+      ...(pending.skillId ? { skillId: pending.skillId } : {}),
       note: `L’utente risponde alla domanda rimasta aperta: «${pending.question}».\nLa risposta è «${text}».\nContesto della domanda, formulata il ${new Date(pending.createdAt).toISOString()}:\n${pending.message}\nAssocia la risposta alla domanda indicata. Gli altri impegni già creati o modificati nella conversazione sono conclusi. Riprendi solo il punto ancora aperto, controlla gli impegni esistenti prima di scrivere ed evita duplicati. Le conferme degli strumenti restano necessarie.`,
     };
   }

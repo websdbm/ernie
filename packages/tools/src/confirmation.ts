@@ -116,6 +116,16 @@ export function confirmationPresentation(
   let confirmLabel = 'Conferma';
   let destructive = false;
   switch (toolId) {
+    case 'todo_rename':
+      title = 'Rinomina lista';
+      summary = `Nuovo nome: ${quoted('name')}. Attività e orari invariati.`;
+      confirmLabel = 'Rinomina';
+      break;
+    case 'todo_add':
+      title = 'Aggiungi attività';
+      summary = `Aggiungo ${Array.isArray(args.items) ? args.items.length : 'le'} attività alla lista indicata, conservando quelle presenti.`;
+      confirmLabel = 'Aggiungi';
+      break;
     case 'change_apply':
       title = 'Aggiornare questa lista?';
       summary =

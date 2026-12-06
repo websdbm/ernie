@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { createPool, type Pool, withUser } from '@ernie/db';
 import { TodoItem, TodoSlot } from '@ernie/protocol';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createTodoRepository, type TodoRepository, type TodoSaveInput } from './todo.js';
+import {
+  createTodoRepository,
+  createTodoTools,
+  type TodoRepository,
+  type TodoSaveInput,
+} from './todo.js';
 
 const OWNER_URL = process.env.MIGRATIONS_DATABASE_URL ?? process.env.DATABASE_URL;
 const APP_PASSWORD = process.env.APP_DB_PASSWORD;
@@ -38,6 +43,40 @@ describe.skipIf(!OWNER_URL || !APP_PASSWORD)(
       await owner?.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [[a, b]]);
       await app?.end();
       await owner?.end();
+    });
+    it('adds three activities and renames the same list with real revision/history/ownership checks', async () => {
+      const first = await repo.save(a, input());
+      const tools = createTodoTools(repo, { canUse: async () => true });
+      const append = tools.find((t) => t.id === 'todo_add');
+      const rename = tools.find((t) => t.id === 'todo_rename');
+      if (!append || !rename) throw new Error('Missing Todo actions');
+      const items = ['Accendere albero', 'Fare muffin', 'Ordinare cucina'].map((title) => ({
+        id: randomUUID(),
+        title,
+      }));
+      const parsed = append.inputSchema.parse({ id: first.id, revision: first.revision, items });
+      const result = await append.execute(parsed, { userId: a } as never);
+      expect(result).toHaveProperty('list');
+      expect((await repo.get(a, first.id))?.items.map((i) => i.title)).toEqual([
+        'Attività',
+        ...items.map((i) => i.title),
+      ]);
+      const renamed = await rename.execute({ id: first.id, revision: 2, name: 'Sera' }, {
+        userId: a,
+      } as never);
+      expect(renamed).toHaveProperty('list');
+      const current = await repo.get(a, first.id);
+      expect(current?.name).toBe('Sera');
+      expect(current?.items[0]).toEqual(first.items[0]);
+      expect(current?.items).toHaveLength(4);
+      expect(await repo.history(a, first.id)).toHaveLength(3);
+      expect(await append.execute(parsed, { userId: a } as never)).toMatchObject({
+        error: 'revision_conflict',
+      });
+      expect(
+        await rename.execute({ id: first.id, revision: 3, name: 'Other' }, { userId: b } as never),
+      ).toMatchObject({ error: 'not_found' });
+      expect(await repo.get(a, first.id)).toEqual(current);
     });
     it('creates and updates idempotently, rejects stale revisions, preserves immutable history', async () => {
       const draft = input();

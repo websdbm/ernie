@@ -513,7 +513,7 @@ export function createContextTools(deps: ContextToolsDeps): ToolSpec[] {
       timeoutMs: 10_000,
       maxResultChars: 8_000,
       description:
-        'Prepara una modifica limitata a una lista Todo già letta: nome, modalità, giorno o campi di attività esistenti. Conserva tutto il resto, verifica conflitti e restituisce differenze e prova valida 10 minuti per change_apply. Nessuna scrittura. Per aggiunte usa todo_save con ID stabili.',
+        'Prepara una modifica limitata a una lista Todo già letta: nome, modalità, giorno o campi di attività esistenti. Conserva tutto il resto, verifica conflitti e restituisce differenze e prova valida 10 minuti per change_apply. Nessuna scrittura. Per aggiunte usa todo_add con ID stabili; per il solo nome usa todo_rename.',
       inputSchema: ChangeInput,
       outputSchema: z.object({
         changes: z.array(z.object({ field: z.string(), before: z.unknown(), after: z.unknown() })),
