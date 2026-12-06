@@ -37,6 +37,12 @@ API + iOS necessari per il comando in chat; widget e worker invariati. Nessuna m
 
 ## Distribuzione
 
-Sorgenti e handoff da pubblicare su GitHub prima dell’archivio distribuibile.
+Sorgenti GitHub **`50a3ab17f5e959faa90d6ae562b3b28d542feb2a`**, SHA remoto verificato prima della compilazione.
+Archivio/export completati da checkout pulito, 321 input iOS identici. Quattro bundle 126
+Apple Distribution validi; APNs production e gruppo Diario privato soltanto nell’app.
+IPA **83.148.591 byte**, SHA-256
+**`b2326608bbc46cafb43674e9cecda999888dc94c984f759dd643d4ce451c9719`**. Artefatti privati
+`~/Library/Caches/ernie-builds/build-126-20261206-chat-space/`, manifest
+`signed_export_not_uploaded`. La 126 sostituisce la 125 da distribuire: non caricare entrambe.
 Nessuna pubblicazione API o TestFlight in questa sessione senza il via libera richiesto da HANDOFF.
 Nessun luogo personale escluso o cancellato durante le prove.

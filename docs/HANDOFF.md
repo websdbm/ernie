@@ -5,7 +5,7 @@ passaggio di consegne fra loro e va aggiornato **a fine di ogni sessione di lavo
 modifiche: cosa è cambiato, cosa è pubblicato e dove, cosa resta aperto. Le regole di rilascio sono in
 [AGENTS.md](../AGENTS.md), le note di ogni build in [releases](releases/).
 
-### Build 126 — chat libera e luoghi da dimenticare, in preparazione
+### Build 126 — chat libera e luoghi da dimenticare, firmata e pronta da pubblicare
 
 6 dicembre 2026. Corretti gli ingombri della chat: attività già avviate, domanda di Abitudini
 e selezione Maximize sono raccolte nei puntini della testata, senza pannelli fissi. Dimentica
@@ -20,6 +20,14 @@ Biome e diff. Versione 126/changelog dei quattro bundle aggiornati. Include anch
 125 non pubblicata. Nessun dato personale modificato; nessuna migrazione. API e TestFlight **non
 pubblicati** in questa sessione: procedura di rilascio dopo via libera esplicito, come previsto sotto.
 [Dettagli e limiti delle prove](releases/build-126.md). Modifiche estranee conservate.
+
+Sorgenti GitHub **`50a3ab17f5e959faa90d6ae562b3b28d542feb2a`**, SHA remoto verificato prima dell’archivio.
+Checkout pulito e 321 input verificati; archivio/export completati sul Mac ufficio. Quattro bundle
+126 Apple Distribution validi, APNs production, gruppo Diario privato solo nell’app. IPA
+**83.148.591 byte**, SHA-256 **`b2326608bbc46cafb43674e9cecda999888dc94c984f759dd643d4ce451c9719`**.
+Artefatti privati `~/Library/Caches/ernie-builds/build-126-20261206-chat-space/`.
+Stato `signed_export_not_uploaded`: **nessun upload o deployment eseguito**. La 126 include la
+125 ed è quella da distribuire dopo approvazione; non caricare anche la 125.
 
 ### Build 125 — chat senza elenchi ripetuti, firmata e pronta da pubblicare
 
