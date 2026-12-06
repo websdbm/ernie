@@ -5,7 +5,7 @@ passaggio di consegne fra loro e va aggiornato **a fine di ogni sessione di lavo
 modifiche: cosa è cambiato, cosa è pubblicato e dove, cosa resta aperto. Le regole di rilascio sono in
 [AGENTS.md](../AGENTS.md), le note di ogni build in [releases](releases/).
 
-### Build 127 — continuità delle liste e rinomina, in preparazione
+### Build 127 — continuità delle liste e rinomina, firmata e pronta da pubblicare
 
 6 dicembre 2026. Log del caso riletti in sola lettura: una richiesta di lista di attività era stata
 interpretata dalla skill deterministica come creazione di una lista spesa; due resolve_target,
@@ -28,6 +28,15 @@ Versione/changelog 127 dei quattro bundle aggiornati. Include tutti i fix della 
 pubblicati. Nessuna migrazione; servono API e iOS, worker invariato. Pubblicazione API/TestFlight
 **non autorizzata né eseguita** in questa sessione. Distribuire solo la 127 dopo approvazione, non
 anche la 126. [Dettagli](releases/build-127.md). Modifiche estranee conservate.
+
+Sorgenti GitHub **`cf18a1cb7e8598d5bd107b6ac3ff016b51abf1b4`**, SHA remoto verificato prima dell’archivio.
+Checkout pulito e 321 input iOS verificati; archivio/export completati sul Mac ufficio. Quattro
+bundle 127 Apple Distribution validi, APNs production, gruppo Diario privato solo nell’app. IPA
+**83.199.928 byte**, SHA-256 **`68fa1df4aa0f96da947d9664f2a524335905d87d090ad8df462535adea7c4c37`**.
+Artefatti privati `~/Library/Caches/ernie-builds/build-127-20261206-lists/`, manifest
+`signed_export_not_uploaded`. Nessun caricamento/deployment eseguito. Ultimo stato pubblico
+verificato in questa sessione: API 124 da `35c073e`, worker 122. La 127 è quella da pubblicare
+dopo approvazione; non caricare anche 125/126.
 
 ### Build 126 — chat libera e luoghi da dimenticare, firmata e pronta da pubblicare
 

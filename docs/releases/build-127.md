@@ -40,5 +40,10 @@ fallimento della scrittura. Il parser e la ripresa della scelta sono le cause os
 
 ## Distribuzione
 
-Sorgenti e handoff da pubblicare su GitHub prima dell’archivio distribuibile.
+Sorgenti GitHub **`cf18a1cb7e8598d5bd107b6ac3ff016b51abf1b4`**, SHA remoto verificato prima della compilazione.
+Archivio/export da checkout pulito, 321 input iOS identici. Quattro bundle 127 Apple Distribution
+validi; APNs production e gruppo Diario privato soltanto nell’app. IPA **83.199.928 byte**,
+SHA-256 **`68fa1df4aa0f96da947d9664f2a524335905d87d090ad8df462535adea7c4c37`**.
+Artefatti privati `~/Library/Caches/ernie-builds/build-127-20261206-lists/`, manifest
+`signed_export_not_uploaded`. La 127 include e sostituisce le 126/125 da caricare.
 Nessun upload o deployment prima del via libera esplicito richiesto da HANDOFF.
