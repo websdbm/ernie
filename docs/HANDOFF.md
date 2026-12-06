@@ -5,6 +5,22 @@ passaggio di consegne fra loro e va aggiornato **a fine di ogni sessione di lavo
 modifiche: cosa è cambiato, cosa è pubblicato e dove, cosa resta aperto. Le regole di rilascio sono in
 [AGENTS.md](../AGENTS.md), le note di ogni build in [releases](releases/).
 
+### Build 126 — chat libera e luoghi da dimenticare, in preparazione
+
+6 dicembre 2026. Corretti gli ingombri della chat: attività già avviate, domanda di Abitudini
+e selezione Maximize sono raccolte nei puntini della testata, senza pannelli fissi. Dimentica
+direttamente nella scheda del luogo e nell’elenco, senza compilare risposte; domanda in cima alla
+sezione Abitudini. Chat «scorda/rimuovi questo luogo» e rinvio deterministici sulla sola domanda
+in sospeso. Cifratura e isolamento preservati; rimane un punto di esclusione dichiarato per ignorare
+visite future, cancellati nome/descrizione/soste nell’area. Coda locale degli altri luoghi preservata.
+
+122 test backend (26 con PostgreSQL/RLS reale locale), 53 iOS; viewport con editor attivo 362 pt
+(320 con caratteri accessibili), chiaro/scuro/Borg, OCR scheda senza nome e opzioni. TypeScript,
+Biome e diff. Versione 126/changelog dei quattro bundle aggiornati. Include anche tutti i fix della
+125 non pubblicata. Nessun dato personale modificato; nessuna migrazione. API e TestFlight **non
+pubblicati** in questa sessione: procedura di rilascio dopo via libera esplicito, come previsto sotto.
+[Dettagli e limiti delle prove](releases/build-126.md). Modifiche estranee conservate.
+
 ### Build 125 — chat senza elenchi ripetuti, firmata e pronta da pubblicare
 
 19 novembre 2026. Prova iPhone riletta in sola lettura: due rettifiche del luogo riuscite sullo stesso

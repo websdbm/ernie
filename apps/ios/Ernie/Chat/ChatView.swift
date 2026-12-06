@@ -65,7 +65,12 @@ struct ChatView: View {
                 appearanceDate = .now
             }
         }
-        .onChange(of: model.conversation?.agentState) { appearanceIdleSince = .now; appearanceDate = .now }
+        .onChange(of: model.conversation?.agentState) {
+            appearanceIdleSince = .now; appearanceDate = .now
+            if model.conversation?.agentState == .idle, model.habits.question != nil {
+                Task { await model.habits.refresh() }
+            }
+        }
         .onChange(of: model.conversation?.sessionId) { previous, next in
             if let previous { taskDrafts[previous] = draft }
             draft = next.flatMap { taskDrafts[$0] } ?? ""
@@ -173,14 +178,6 @@ struct ChatView: View {
     private func conversationContents(_ conversation: ConversationStore, voice: VoiceController) -> some View {
         VStack(spacing: 0) {
             topBar(conversation)
-            ConcurrentTasksBar()
-            if model.habits.question != nil && !composing {
-                Button { showHabits = true } label: {
-                    Label("Un luogo da conoscere", systemImage: "mappin.and.ellipse")
-                        .font(.subheadline).padding(.vertical, 10).frame(maxWidth: .infinity)
-                }.buttonStyle(.bordered).padding(.horizontal)
-                    .accessibilityHint("Apri Abitudini per descrivere una sosta")
-            }
             if let notice = model.taskNotice {
                 Text(notice).font(.footnote).foregroundStyle(palette.inkSecondary).padding(.horizontal)
             }
@@ -220,7 +217,6 @@ struct ChatView: View {
             if let pending = model.pendingTaskInput {
                 TaskInputChoiceView(input: pending)
             }
-            MaximizeBar(conversation: conversation, palette: palette)
             InputBar(draft: $draft, composing: $composing, conversation: conversation, voice: voice, documents: model.documents,
                      onCommand: { if let destination = $0.destination { open(destination) } })
                 .onChange(of: conversation.editRequest) { _, request in
@@ -369,6 +365,7 @@ struct ChatView: View {
             ) {
                 model.setVoiceOutput(!model.settings.voiceOutput)
             }
+            ChatUtilitiesButton(conversation: conversation)
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)

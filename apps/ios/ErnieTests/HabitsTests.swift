@@ -473,6 +473,27 @@ private final class HabitsVisitFixture: CLVisit, @unchecked Sendable {
         await store.refresh()
         #expect(store.question == nil); #expect(store.snapshot?.collecting == false)
     }
+    @Test func dimenticaSenzaRispostaChiudeDomandaEPreservaLaCodaDiAltriLuoghi() async throws {
+        let fixture = HabitsTransportFixture(), location = HabitsLocationFixture(), q = queue()
+        await fixture.offerQuestion()
+        location.authorizationStatus = .authorizedAlways
+        let store = HabitsStore(observeLocation: false, location: location, isActive: { true })
+        defer { store.deactivate(); q.clear() }
+        await store.testActivate(client: client(fixture), queue: q)
+        #expect(store.question?.placeId == "place")
+        let near = observation(arrival: .now.addingTimeInterval(-1200), departure: .now.addingTimeInterval(-600))
+        var far = near; far.id = UUID().uuidString; far.latitude = 46
+        try q.begin(payload(visits: [near, far]))
+        var next = try #require(store.snapshot)
+        next.places[0].excluded = true; next.places[0].label = "Luogo escluso"
+        await fixture.setState(String(decoding: try JSONEncoder().encode(next), as: UTF8.self))
+        await store.act("exclude_place", id: "place")
+        #expect(store.error == nil)
+        #expect(store.question == nil)
+        #expect(store.snapshot?.placeRows.isEmpty == true)
+        #expect(try q.load()?.visits.map(\.id) == [far.id])
+        #expect(await fixture.count("/v1/habits/actions") == 1)
+    }
     @Test func rispostaDomandaInBackgroundNonRipubblicaDatiERestaDisponibileAlRientro() async throws {
         let fixture = HabitsTransportFixture(), location = HabitsLocationFixture(), q = queue()
         var active = true
@@ -560,6 +581,24 @@ private final class HabitsVisitFixture: CLVisit, @unchecked Sendable {
             #expect(image.size.height < 820)
             try image.pngData()!.write(to: FileManager.default.temporaryDirectory.appendingPathComponent(dark ? "habits-places-dark.png" : "habits-places-light.png"))
         }
+    }
+    @Test func schedaLuogoSenzaNomeMostraDimenticaSenzaDoverCompilare() async throws {
+        let store = makeStore()
+        let place = HabitPlace(id: "synthetic", latitude: 45, longitude: 12, label: "", purpose: "", frequency: "unknown", excluded: false)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previous = scene.windows.first(where: \.isKeyWindow)
+        defer { previous?.makeKeyAndVisible() }
+        let host = UIHostingController(rootView: HabitPlaceEditor(place: place, store: store).chatAppearance(costume: .borg))
+        let window = UIWindow(windowScene: scene); window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        window.rootViewController = host; window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        let ocr = VNRecognizeTextRequest(); ocr.recognitionLanguages = ["it-IT"]; ocr.recognitionLevel = .accurate
+        try VNImageRequestHandler(cgImage: try #require(image.cgImage), options: [:]).perform([ocr])
+        let text = (ocr.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ").lowercased()
+        #expect(text.contains("dimentica questo luogo"))
+        try #require(image.pngData()).write(to: FileManager.default.temporaryDirectory.appendingPathComponent("ernie-forget-place-borg.png"))
     }
     @Test func renderingChiaroScuroECaratteriGrandi() async throws {
         let state=try JSONDecoder().decode(HabitsSnapshot.self,from:Data(habitsFixture.utf8));let store=makeStore();store.testConfigure(client:nil,queue:nil,snapshot:state)

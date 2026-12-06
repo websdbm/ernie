@@ -401,6 +401,56 @@ describe.skipIf(!local)('Abitudini encrypted runtime with real RLS and HTTP', ()
       }),
     ]);
   });
+  it('forgets only the account pending place and suppresses future observations and questions', async () => {
+    const { id, s, state, a, setTime } = await seed();
+    const other = await seed();
+    const question = await s.question(id, 'Europe/Rome');
+    const otherQuestion = await other.s.question(other.id, 'Europe/Rome');
+    expect(question).not.toBeNull();
+    expect(await s.dismissPlaceQuestion(id, 'exclude_place')).toBe(true);
+    expect(await s.dismissPlaceQuestion(id, 'exclude_place')).toBe(false);
+    expect(await other.s.question(other.id, 'Europe/Rome')).toEqual(otherQuestion);
+    const after = await s.get(id);
+    expect(after.visits).toHaveLength(0);
+    expect(after.places).toEqual([
+      expect.objectContaining({
+        excluded: true,
+        label: 'Luogo escluso',
+        purpose: '',
+        askedAt: null,
+        confirmedAt: null,
+      }),
+    ]);
+    setTime(new Date('2026-11-11T13:00:00Z'));
+    await s.upload(id, {
+      epoch: state.epoch,
+      visits: [
+        {
+          ...a,
+          id: randomUUID(),
+          arrival: '2026-11-11T12:01:00Z',
+          departure: '2026-11-11T12:20:00Z',
+          observedAt: '2026-11-11T12:30:00Z',
+        },
+      ],
+    });
+    expect((await s.get(id)).visits).toHaveLength(0);
+    expect(await s.question(id, 'Europe/Rome')).toBeNull();
+    expect(
+      await setup(() => new Date('2026-11-11T13:00:00Z')).question(id, 'Europe/Rome'),
+    ).toBeNull();
+  });
+
+  it('can postpone the pending question without answering or discarding the place', async () => {
+    const { id, s, setTime } = await seed();
+    expect(await s.question(id, 'Europe/Rome')).not.toBeNull();
+    expect(await s.dismissPlaceQuestion(id, 'later')).toBe(true);
+    expect(await s.question(id, 'Europe/Rome')).toBeNull();
+    expect((await s.get(id)).visits).toHaveLength(1);
+    setTime(new Date('2026-11-11T13:00:00Z'));
+    expect(await s.question(id, 'Europe/Rome')).not.toBeNull();
+  });
+
   it('one question per stable day; later works on next day and expired evidence cannot ask', async () => {
     const { id, s, setTime } = await seed();
     const q = await s.question(id, 'Pacific/Kiritimati');

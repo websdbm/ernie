@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
+import Vision
 @testable import Ernie
 
 @MainActor @Suite(.serialized) struct ConcurrentTaskTests {
@@ -33,6 +34,75 @@ import UIKit
     private func waitForResolution(_ model: AppModel) async {
         for _ in 0..<1000 { if !model.resolvingTask { return }; await Task.yield() }
         #expect(!model.resolvingTask)
+    }
+
+    @Test func chatConTastieraConservaSpazioSenzaPannelliFissi() async throws {
+        try await withModel { model, _ in
+            let first = try #require(model.conversation)
+            first.send("Prima attività", inputMode: "text")
+            first.apply(.init(payload: .assistantCompleted(.init(finishReason: "stop")), sessionId: first.sessionId,
+                              correlationId: try #require(first.activeCorrelationId), seq: 1))
+            model.newConversation()
+            let current = try #require(model.conversation)
+            current.send("Seconda attività", inputMode: "text")
+            let request = try #require(current.activeCorrelationId)
+            current.apply(.init(payload: .assistantTextCompleted(.init(text: "La conversazione rimane leggibile anche mentre scrivi.")), sessionId: current.sessionId, correlationId: request, seq: 1))
+            current.apply(.init(payload: .assistantCompleted(.init(finishReason: "stop")), sessionId: current.sessionId, correlationId: request, seq: 2))
+            current.selectModel(.init(provider: "anthropic", modelId: "synthetic-model", effort: "high"))
+            let habits = HabitsClient(credentials: credentials, transport: { request in
+                let state = #"{"revision":1,"epoch":"11111111-1111-4111-8111-111111111111","skillEnabled":true,"collecting":true,"aiAllowed":false,"enabledAt":"2020-01-01T08:00:00Z","retentionDays":30,"policyVersion":1,"policy":"Fixture","visits":[],"places":[{"id":"place","latitude":45,"longitude":12,"label":"Luogo da conoscere","purpose":"","frequency":"unknown","excluded":false}],"patterns":[]}"#
+                let body = request.url!.path.hasSuffix("/question") ? #"{"question":{"placeId":"place","title":"Una sosta","question":"Che luogo è?"}}"# : state
+                return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            })
+            await model.habits.testActivate(client: habits, queue: nil)
+            defer { model.habits.deactivate() }
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let previous = scene.windows.first(where: \.isKeyWindow)
+            let oldCostume = UserDefaults.standard.object(forKey: BearCostume.preferenceKey)
+            let oldSeen = UserDefaults.standard.object(forKey: "ernie.changelog.lastSeenBuild")
+            Changelog.markSeen()
+            defer {
+                previous?.makeKeyAndVisible()
+                UserDefaults.standard.set(oldCostume, forKey: BearCostume.preferenceKey)
+                UserDefaults.standard.set(oldSeen, forKey: "ernie.changelog.lastSeenBuild")
+            }
+            func descendants(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap { descendants($0) } }
+            for (name, costume, scheme, type): (String, BearCostume, ColorScheme, DynamicTypeSize) in [("light", .base, .light, .large), ("dark", .base, .dark, .large), ("borg", .borg, .dark, .large), ("large", .base, .light, .accessibility2)] {
+                UserDefaults.standard.set(costume.rawValue, forKey: BearCostume.preferenceKey)
+                let host = UIHostingController(rootView: ChatView().environment(model).environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, type))
+                let window = UIWindow(windowScene: scene)
+                window.rootViewController = host; window.makeKeyAndVisible()
+                defer { window.isHidden = true }
+                try await Task.sleep(for: .milliseconds(500))
+                let editor = try #require(descendants(host.view).compactMap { $0 as? UITextView }.first)
+                #expect(editor.becomeFirstResponder())
+                try await Task.sleep(for: .milliseconds(450))
+                host.view.layoutIfNeeded()
+                let scrolls = descendants(host.view).compactMap { $0 as? UIScrollView }
+                    .filter { !($0 is UITextView) && $0.bounds.height > 80 && $0.bounds.width > 200 }
+                let viewport = try #require(scrolls.max { $0.bounds.height < $1.bounds.height })
+                // On an iPhone the composer and keyboard must leave a usable message viewport.
+                #expect(viewport.bounds.height > 200)
+                let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+                let path = FileManager.default.temporaryDirectory.appendingPathComponent("ernie-chat-space-\(name).png")
+                try #require(image.pngData()).write(to: path)
+                print("CHAT_SPACE_SNAPSHOT: \(path.path) viewport=\(viewport.bounds.height)")
+                editor.resignFirstResponder()
+            }
+            let options = UIHostingController(rootView: ChatUtilitiesButton(conversation: current, initiallyPresented: true)
+                .environment(model).chatAppearance(costume: .borg))
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = options; window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            try await Task.sleep(for: .milliseconds(500))
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            let ocr = VNRecognizeTextRequest(); ocr.recognitionLanguages = ["it-IT"]; ocr.recognitionLevel = .accurate
+            try VNImageRequestHandler(cgImage: try #require(image.cgImage), options: [:]).perform([ocr])
+            let text = (ocr.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ").lowercased()
+            #expect(text.contains("opzioni chat"))
+            #expect(text.contains("attività"))
+            try #require(image.pngData()).write(to: FileManager.default.temporaryDirectory.appendingPathComponent("ernie-chat-options-borg.png"))
+        }
     }
 
     @Test func rettificaNonRiproponePromemoriaGiaVisibiliEMostraUnaSchedaDopoClear() async throws {
@@ -249,6 +319,7 @@ import UIKit
             model.conversation?.send("Aggiungi anche questo dettaglio", inputMode: "text")
             await waitForResolution(model)
             let pending = try #require(model.pendingTaskInput)
+            let current = try #require(model.conversation)
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ernie-task-style")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -257,7 +328,7 @@ import UIKit
             for (name, costume): (String, BearCostume) in [("light", .base), ("borg", .borg)] {
                 let palette = ChatPalette(costume: costume)
                 let content = VStack(spacing: 16) {
-                    ConcurrentTasksBar()
+                    ChatUtilitiesButton(conversation: current)
                     TaskInputChoiceView(input: pending)
                     Spacer(minLength: 0)
                 }.padding(.vertical, 16).frame(width: 390).background(palette.ground)

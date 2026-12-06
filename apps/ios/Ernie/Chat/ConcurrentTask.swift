@@ -76,28 +76,64 @@ struct PendingTaskInput: Identifiable, Codable, Sendable {
     static func clearSaved() { try? FileManager.default.removeItem(at: url) }
 }
 
-struct ConcurrentTasksBar: View {
+/// Secondary controls never reserve rows above or below the conversation.
+struct ChatUtilitiesButton: View {
+    let conversation: ConversationStore
     @Environment(AppModel.self) private var model
     @Environment(\.chatPalette) private var palette
+    @State private var presented = false
+    @State private var showHabits = false
+    init(conversation: ConversationStore, initiallyPresented: Bool = false) {
+        self.conversation = conversation
+        _presented = State(initialValue: initiallyPresented)
+    }
+    private var otherTasks: [ConcurrentTask] { model.concurrentTasks.filter { $0.id != conversation.sessionId } }
+    private var hasNews: Bool { model.habits.question != nil || otherTasks.contains { !$0.isRunning } }
     var body: some View {
-        if model.concurrentTasks.count > 1 {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(model.concurrentTasks) { task in
-                        Button { model.selectTask(task.id) } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Label(task.status, systemImage: task.isRunning ? "circle.dotted" : "checkmark.circle")
-                                    .font(.caption.weight(.semibold))
-                                Text(task.title).font(.subheadline).lineLimit(2)
-                            }.frame(width: 175, alignment: .leading)
+        GlassCircleButton(systemName: "ellipsis", tint: palette.accentText, label: "Attività e opzioni della chat") { presented = true }
+        .overlay(alignment: .topTrailing) {
+            if hasNews { Circle().fill(palette.accentText).frame(width: 7, height: 7).padding(5).allowsHitTesting(false) }
+        }
+        .accessibilityValue(hasNews ? "Ci sono attività o domande da consultare" : "")
+        .accessibilityIdentifier("chat.utilities")
+        .sheet(isPresented: $presented) {
+            NavigationStack {
+                List {
+                    if model.habits.question != nil {
+                        Section("Abitudini") {
+                            Button { showHabits = true } label: {
+                                Label("Una sosta da riconoscere", systemImage: "mappin.and.ellipse")
+                            }
+                            Text("Puoi rispondere, rimandare o dimenticare il luogo.")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
-                        .buttonStyle(ErnieButtonStyle(emphasis: model.conversation?.sessionId == task.id ? .primary : .secondary))
-                        .accessibilityLabel("\(task.title). \(task.status)")
-                        .accessibilityAddTraits(model.conversation?.sessionId == task.id ? .isSelected : [])
                     }
-                }.padding(.horizontal, 16).padding(.vertical, 6)
-            }.scrollIndicators(.hidden)
-                .fixedSize(horizontal: false, vertical: true)
+                    if model.concurrentTasks.count > 1 {
+                        Section {
+                            ForEach(model.concurrentTasks) { task in
+                                Button { model.selectTask(task.id); presented = false } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(task.title).lineLimit(2)
+                                            Text(task.status).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        if task.id == conversation.sessionId { Image(systemName: "checkmark") }
+                                    }.padding(.vertical, 4)
+                                }.accessibilityLabel("\(task.title). \(task.status)")
+                            }
+                        } header: { Text("Attività") } footer: {
+                            Text("Sono conversazioni già avviate. Tocca un’attività per leggere il risultato o proseguirla.")
+                        }
+                    }
+                    Section { MaximizeBar(conversation: conversation, palette: palette) }
+                }
+                .navigationTitle("Opzioni chat")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fine") { presented = false } } }
+                .sheet(isPresented: $showHabits, onDismiss: { Task { await model.habits.refresh() } }) {
+                    HabitsView(store: model.habits)
+                }
+            }.chatAppearance(costume: palette.costume)
         }
     }
 }

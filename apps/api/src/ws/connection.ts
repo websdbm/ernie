@@ -76,6 +76,7 @@ import {
   HABIT_SAVE,
   habitChatIntent,
   habitLabelKey,
+  habitPlaceDismissal,
   habitScheduleQuestion,
   habitTimezone,
   parseHabitTeaching,
@@ -140,7 +141,8 @@ export interface TurnOutcomeInfo {
 
 export interface ConnectionDeps {
   readonly habitsContext?: (userId: string, text: string) => Promise<string | null>;
-  readonly habitsChat?: Pick<HabitsService, 'learnSchedule' | 'declaredToday'>;
+  readonly habitsChat?: Pick<HabitsService, 'learnSchedule' | 'declaredToday'> &
+    Partial<Pick<HabitsService, 'dismissPlaceQuestion'>>;
   readonly logger: Logger;
   readonly recordPerformance?: (userId: string, observation: PerformanceObservation) => void;
   readonly store: SessionStore;
@@ -1589,7 +1591,8 @@ export class ClientConnection {
       pendingChoice && Date.now() - pendingChoice.createdAt <= 10 * 60_000 ? pendingChoice : null;
     const ownOffer = pending?.question === HABIT_OFFER;
     const intent = habitChatIntent(text, ownOffer);
-    if (!intent) return false;
+    const placeAction = pending ? null : habitPlaceDismissal(text);
+    if (!intent && !placeAction) return false;
     const enabled = enabledSkillIds(this.auth.settings).has('abitudini');
     if ((intent === 'offer' || intent === 'readSchedule') && !enabled) return false;
     const offeredTeaching = intent === 'offer' ? parseHabitTeaching(text) : null;
@@ -1602,7 +1605,14 @@ export class ClientConnection {
     let reply: string;
     signal.throwIfAborted();
     try {
-      if (intent === 'decline') reply = 'Va bene, lascio stare.';
+      if (placeAction) {
+        const done = await habits.dismissPlaceQuestion?.(userId, placeAction);
+        if (!done) return false; // No pending place: do not guess a target or erase another memory.
+        reply =
+          placeAction === 'later'
+            ? 'Va bene, rimando la domanda su quel luogo.'
+            : 'Luogo dimenticato: ho rimosso nome e soste. Resta solo il punto cifrato per ignorare visite future.';
+      } else if (intent === 'decline') reply = 'Va bene, lascio stare.';
       else if (!enabled) reply = 'Attiva la skill Abitudini e poi dimmi cosa vuoi registrare.';
       else if (intent === 'read') {
         const entries = await habits.declaredToday(userId);

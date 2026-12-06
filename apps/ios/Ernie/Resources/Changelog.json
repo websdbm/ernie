@@ -1,5 +1,24 @@
 [
   {
+    "build": 126,
+    "date": "2026-12-06",
+    "title": "Più spazio alla conversazione",
+    "items": [
+      {
+        "icon": "bubble.left.and.bubble.right",
+        "title": "Chat libera",
+        "detail": "Attività, domande sui luoghi e scelta del modello sono raccolte nei puntini in alto. Nessun pannello fisso copre la conversazione.",
+        "test": "Apri la tastiera con più attività e una domanda di Abitudini in sospeso. Dai puntini puoi ritrovare risultati e modello."
+      },
+      {
+        "icon": "mappin.slash",
+        "title": "Dimentica un luogo",
+        "detail": "Puoi dimenticare o rimandare una sosta direttamente dalla scheda, senza compilare una risposta. Dimentica rimuove nome e soste e conserva soltanto il punto cifrato per ignorare visite future.",
+        "test": "In Abitudini apri una sosta senza nome e scegli Dimentica questo luogo. Oppure rispondi alla domanda in sospeso dicendo «scorda questo luogo»."
+      }
+    ]
+  },
+  {
     "build": 125,
     "date": "2026-11-19",
     "title": "La chat prosegue senza schede ripetute",

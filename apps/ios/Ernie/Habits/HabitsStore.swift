@@ -218,7 +218,7 @@ extension CLLocationManager: HabitsLocationManaging {}
 
     private func showQuestion(in state: HabitsSnapshot, presentation token: UUID) {
         if let pendingQuestion,
-           !state.places.contains(where: { $0.id == pendingQuestion.placeId && !$0.excluded && $0.confirmedAt == nil }) {
+           !state.places.contains(where: { $0.id == pendingQuestion.placeId && !$0.excluded && $0.confirmedAt == nil && $0.snoozeUntil == nil }) {
             self.pendingQuestion = nil
         }
         if token == presentation, isActive() { question = pendingQuestion }
@@ -337,12 +337,14 @@ extension CLLocationManager: HabitsLocationManaging {}
             guard token == generation else { return }
             try apply(next, presentation: visible)
             guard token == generation else { return }
-            question = nil; pendingQuestion = nil; error = nil
+            if pendingQuestion?.placeId == place.id { question = nil; pendingQuestion = nil }
+            error = nil
         } catch { operationFailed(error, token: token) }
     }
 
     func act(_ action: String, id: String? = nil) async {
         guard let client, !busy else { return }
+        let excludedPlace = action == "exclude_place" ? snapshot?.places.first { $0.id == id } : nil
         if action == "clear" { stopLocally() }
         generation = UUID(); syncing = false; busy = true; let token = generation; let visible = presentation
         defer { if token == generation { busy = false } }
@@ -351,10 +353,14 @@ extension CLLocationManager: HabitsLocationManaging {}
             guard token == generation else { return }
             try apply(next, presentation: visible)
             guard token == generation else { return }
-            question = nil; pendingQuestion = nil; error = nil
+            if action == "clear" || pendingQuestion?.placeId == id { question = nil; pendingQuestion = nil }
+            error = nil
             if var pending = try loadQueue() {
                 if action == "forget_visit" { pending.visits.removeAll { $0.id == id } }
-                if action == "exclude_place" { pending.visits = [] }
+                if let p = excludedPlace {
+                    let center = CLLocation(latitude: p.latitude, longitude: p.longitude)
+                    pending.visits.removeAll { center.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) <= 150 }
+                }
                 try saveQueue(pending); pendingCount = pending.visits.count
             }
         } catch { operationFailed(error, token: token) }

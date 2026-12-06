@@ -71,6 +71,27 @@ export const HABITS_POLICY =
 
 export function createHabitsService(opts: HabitsOptions) {
   const now = opts.now ?? (() => new Date());
+  function dismissPlace(s: HabitState, id: string, action: 'exclude_place' | 'later') {
+    const p = s.places.find((p) => p.id === id);
+    if (!p) fail('place_not_found', 404);
+    if (action === 'later') {
+      p.snoozeUntil = new Date(now().getTime() + 86400000).toISOString();
+    } else {
+      // Keep only an encrypted suppression point so the next observation cannot recreate it.
+      Object.assign(p, {
+        excluded: true,
+        purpose: '',
+        label: 'Luogo escluso',
+        frequency: 'unknown',
+        confirmedAt: null,
+        linkedPlaceId: null,
+        askedAt: null,
+        snoozeUntil: null,
+      });
+      s.visits = s.visits.filter((v) => distanceM(p, v) > 150);
+      s.patterns = s.patterns.filter((x) => x.placeId !== p.id);
+    }
+  }
   async function transaction<T>(
     userId: string,
     fn: (
@@ -317,22 +338,20 @@ export function createHabitsService(opts: HabitsOptions) {
               p.confirmedAt || p.excluded || s.visits.some((v) => visitPlace(s, v)?.id === p.id),
           );
         } else {
-          const p = s.places.find((p) => p.id === body.id);
-          if (!p) fail('place_not_found', 404);
-          if (body.action === 'exclude_place') {
-            p.excluded = true;
-            p.purpose = '';
-            p.label = 'Luogo escluso';
-            p.confirmedAt = null;
-            p.linkedPlaceId = null;
-            s.visits = s.visits.filter((v) => distanceM(p, v) > 150);
-            s.patterns = s.patterns.filter((x) => x.placeId !== p.id);
-          } else {
-            p.snoozeUntil = new Date(now().getTime() + 86400000).toISOString();
-          }
+          if (!body.id) fail('place_not_found', 404);
+          dismissPlace(s, body.id, body.action);
         }
         pruneHabits(s, now());
         return view(s, r + 1, settings);
+      });
+    },
+    async dismissPlaceQuestion(userId: string, action: 'exclude_place' | 'later') {
+      return transaction(userId, async (s) => {
+        const place = pendingPlaceQuestion(s, now());
+        if (!place) return false;
+        dismissPlace(s, place.id, action);
+        pruneHabits(s, now());
+        return true;
       });
     },
     async question(userId: string, timezone: string) {

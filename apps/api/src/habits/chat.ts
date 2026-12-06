@@ -26,6 +26,19 @@ const withoutReminderOptOut = (text: string) =>
     '',
   );
 
+/** Only discard the place being asked about; never interpret deletion of another resource. */
+export function habitPlaceDismissal(text: string): 'exclude_place' | 'later' | null {
+  const t = normalize(text).replace(/[.!]+$/u, '');
+  if (
+    /^(?:scorda|dimentica|rimuovi|elimina)(?: (?:questo|quel|il) (?:luogo|posto))?$/u.test(t) ||
+    /^non (?:salvare|memorizzare|imparare) (?:questo|quel) (?:luogo|posto)$/u.test(t)
+  )
+    return 'exclude_place';
+  if (/^(?:un'altra volta|un’altra volta|rimanda (?:la domanda|questa domanda))$/u.test(t))
+    return 'later';
+  return null;
+}
+
 export function habitChatIntent(text: string, pending: boolean) {
   const t = withoutReminderOptOut(normalize(text));
   if (pending && /^(?:s[iì]|s[iì],? (?:salva|va bene)|salva in abitudini)[.!]?$/u.test(t))

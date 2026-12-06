@@ -240,6 +240,37 @@ const field = <T>(e: AgentEvent | undefined, key: string): T | undefined =>
   (e?.payload as Record<string, T> | undefined)?.[key];
 
 describe('ClientConnection: apprendimento in Abitudini', () => {
+  it('scorda una sosta in sospeso senza LLM, promemoria o scelta della funzione', async () => {
+    const session = client(randomUUID());
+    const dismissPlaceQuestion = vi.fn(async () => true);
+    const runTurn = vi.fn();
+    const fire = vi.fn(async () => []);
+    const d = deps({
+      habitsChat: { learnSchedule: vi.fn(), declaredToday: async () => [], dismissPlaceQuestion },
+      runTurn,
+      intents: { fire } as unknown as NonNullable<ConnectionDeps['intents']>,
+    });
+    const socket = fakeSocket();
+    const connection = new ClientConnection(
+      socket.socket,
+      { ...auth, settings: { skills: { abitudini: true } } },
+      d,
+    );
+    await connection.handleRaw(session.start());
+    await connection.handleRaw(session.message('Scorda questo luogo'));
+    expect(dismissPlaceQuestion).toHaveBeenCalledExactlyOnceWith(auth.userId, 'exclude_place');
+    expect(
+      field(
+        socket.sent.findLast((e) => e.type === 'assistant.text.completed'),
+        'text',
+      ),
+    ).toContain('Luogo dimenticato');
+    expect(socket.sent.filter((e) => e.type === 'assistant.block')).toHaveLength(0);
+    expect(runTurn).not.toHaveBeenCalled();
+    expect(fire).not.toHaveBeenCalled();
+    await connection.close();
+  });
+
   it('riprende la frase dopo riconnessione e salva i due orari prima del resolver promemoria', async () => {
     const session = client(randomUUID());
     const active = { ...auth, settings: { skills: { abitudini: true } } };

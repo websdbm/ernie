@@ -1,7 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { habitChatIntent, habitLocalDate, parseHabitTeaching } from './chat.js';
+import {
+  habitChatIntent,
+  habitLocalDate,
+  habitPlaceDismissal,
+  parseHabitTeaching,
+} from './chat.js';
 
 describe('Abitudini insegnate in chat', () => {
+  it('riconosce lo scarto della sola sosta in sospeso senza catturare altri oggetti', () => {
+    for (const text of [
+      'scorda',
+      'rimuovi',
+      'dimentica questo luogo',
+      'Elimina quel posto.',
+      'non memorizzare questo luogo',
+    ])
+      expect(habitPlaceDismissal(text)).toBe('exclude_place');
+    expect(habitPlaceDismissal('un’altra volta')).toBe('later');
+    for (const text of [
+      'elimina il promemoria',
+      'rimuovi Casa dalla lista',
+      'dimentica tutto',
+      'scorda la mia abitudine',
+      'rimuovi quel luogo e crea un promemoria',
+    ])
+      expect(habitPlaceDismissal(text)).toBeNull();
+  });
   it('separa l’orario abituale e la deroga nello stesso messaggio', () => {
     expect(
       parseHabitTeaching(

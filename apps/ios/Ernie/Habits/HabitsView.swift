@@ -16,6 +16,15 @@ struct HabitsView: View {
                     Section { Text(error).foregroundStyle(.secondary); Button("Riprova") { Task { await store.refresh() } } }
                 }
                 if let state = store.snapshot {
+                    if let question = store.question, let place = state.places.first(where: { $0.id == question.placeId }) {
+                        Section("Domanda di Ernie") {
+                            Text(question.question)
+                            if !["", "Luogo da conoscere"].contains(place.label) { Text(place.label).font(.headline) }
+                            Button("Vedi sulla mappa e rispondi") { editing = place }
+                            Button("Un’altra volta") { Task { await store.act("later", id: place.id) } }
+                            Button("Dimentica questo luogo", role: .destructive) { Task { await store.act("exclude_place", id: place.id) } }
+                        }
+                    }
                     Section {
                         Label(store.collectingOnDevice ? "Raccolta abilitata su questo iPhone" : "Raccolta ferma su questo iPhone", systemImage: store.collectingOnDevice ? "location.fill" : "location.slash")
                         if !state.skillEnabled { Text("Attiva Abitudini dal pannello Skill per iniziare. Lo storico resta consultabile.").foregroundStyle(.secondary) }
@@ -39,21 +48,18 @@ struct HabitsView: View {
                     } header: { Text("Privacy e raccolta") } footer: {
                         Text("iOS rileva soste approssimative: non è un tracciamento continuo. I dati sono cifrati sul dispositivo e nel tuo account. Un dispositivo offline recepisce la pausa alla prossima sincronizzazione; il permesso locale scade dopo 24 ore senza contatto con il server.")
                     }
-                    if let question = store.question, let place = state.places.first(where: { $0.id == question.placeId }) {
-                        Section("Domanda di Ernie") {
-                            Text(question.question)
-                            if !["", "Luogo da conoscere"].contains(place.label) { Text(place.label).font(.headline) }
-                            Button("Vedi sulla mappa e rispondi") { editing = place }
-                            Button("Un’altra volta") { Task { await store.act("later", id: place.id) } }
-                            Button("Non imparare questo luogo", role: .destructive) { Task { await store.act("exclude_place", id: place.id) } }
-                        }
-                    }
                     Section("Luoghi") {
                         if state.places.filter({ !$0.excluded }).isEmpty { Text("Le soste compariranno qui. Sarai tu a spiegarne il significato.").foregroundStyle(.secondary) }
                         ForEach(state.placeRows) { row in
                             Button { editing = row.place } label: {
                                 HabitPlaceRowView(row: row)
                             }.buttonStyle(.plain)
+                                .swipeActions {
+                                    Button("Dimentica", role: .destructive) { Task { await store.act("exclude_place", id: row.id) } }
+                                }
+                                .contextMenu {
+                                    Button("Dimentica questo luogo", systemImage: "trash", role: .destructive) { Task { await store.act("exclude_place", id: row.id) } }
+                                }
                         }
                     }
                     if !state.patterns.isEmpty {
@@ -121,7 +127,7 @@ struct HabitPlaceRowView: View {
     }
 }
 
-private struct HabitPlaceEditor: View {
+struct HabitPlaceEditor: View {
     @State var place: HabitPlace
     @Bindable var store: HabitsStore
     @Environment(\.dismiss) private var dismiss
@@ -136,8 +142,18 @@ private struct HabitPlaceEditor: View {
                     TextField("Che cosa fai qui?", text: $place.purpose, axis: .vertical).lineLimit(2...5)
                     Picker("Frequenza", selection: $place.frequency) { Text("Da capire").tag("unknown"); Text("Abituale").tag("habitual"); Text("Occasionale").tag("occasional") }
                 } footer: { Text("Il significato che inserisci viene registrato come confermato da te. La posizione rilevata da iOS può essere approssimativa.") }
+                Section {
+                    Button("Un’altra volta") {
+                        Task { await store.act("later", id: place.id); if store.error == nil { dismiss() } }
+                    }
+                    Button("Dimentica questo luogo", systemImage: "trash", role: .destructive) {
+                        Task { await store.act("exclude_place", id: place.id); if store.error == nil { dismiss() } }
+                    }.accessibilityIdentifier("habits.forgetPlace")
+                } footer: {
+                    Text("Dimentica elimina nome, descrizione e soste in quest’area. Resta solo il punto necessario a ignorare visite future: Ernie non ti chiederà di nuovo di questo luogo.")
+                }
                 if let error = store.error { Text(error).foregroundStyle(.red) }
-            }.navigationTitle("Descrivi il luogo")
+            }.navigationTitle("Luogo")
                 .onAppear { if ["", "Luogo da conoscere"].contains(place.label) { place.label = "" } }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }
